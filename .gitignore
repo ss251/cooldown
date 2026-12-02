@@ -1,0 +1,13 @@
+*.db
+*.db-*
+*.keypair.json
+*.log
+.anchor/
+.env*.local
+.env.local
+data/
+keys/
+node_modules/
+target/
+test-ledger/
+dist/
