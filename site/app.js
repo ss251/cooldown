@@ -26,7 +26,8 @@ const nowSec = () => Math.floor(Date.now() / 1000);
 const link = (href, label) => '<a href="' + href + '" target="_blank" rel="noopener">' + label + "</a>";
 const offline = (out, e) => (out.innerHTML = '<p class="error">Solana devnet didn\'t answer: ' + esc(e?.message ?? JSON.stringify(e)) + ". Try again in a moment.</p>");
 const explorer = (kind, id) => "https://explorer.solana.com/" + kind + "/" + id + "?cluster=devnet";
-const tokenLink = (mint, symbols) => link("https://www.geckoterminal.com/solana/tokens/" + mint, esc(symbols[mint] ?? short(mint)));
+const slur = /n[i1]gg|f[a@]gg|k[i1]ke\b|ch[i1]nk|\bsp[i1]c\b|retard|tr[a@]nn(y|ie)|\bcoons?\b|wetback|\bg[o0]{2}k/i;
+const tokenLink = (mint, symbols) => link("https://www.geckoterminal.com/solana/tokens/" + mint, esc(symbols[mint] && !slur.test(symbols[mint]) ? symbols[mint] : short(mint)));
 
 // Step 1: the report.
 
