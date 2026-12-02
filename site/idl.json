@@ -4,7 +4,7 @@
     "name": "cooldown",
     "version": "0.1.0",
     "spec": "0.1.0",
-    "description": "Time-lock vault: deposit SOL or a token and withdraw it only after the unlock time, or earlier if a chosen friend releases it"
+    "description": "Time-lock vault: deposit SOL or a classic SPL token and withdraw it only after the unlock time, or earlier if a chosen friend releases it"
   },
   "instructions": [
     {
@@ -414,7 +414,8 @@
           "writable": true
         },
         {
-          "name": "token_program"
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
         }
       ],
       "args": []
@@ -529,11 +530,6 @@
       "code": 6007,
       "name": "CosignerIsOwner",
       "msg": "The friend who can release a lock early must be a different wallet"
-    },
-    {
-      "code": 6008,
-      "name": "UnsupportedToken",
-      "msg": "Only classic SPL tokens can be locked; Token-2022 mints are refused"
     }
   ],
   "types": [
