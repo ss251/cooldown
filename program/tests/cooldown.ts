@@ -164,7 +164,7 @@ describe("cooldown", () => {
         .accountsPartial({ owner: owner.publicKey, vault, mint, ownerTokens, vaultTokens: tokensOf(vault), tokenProgram: TOKEN_2022_PROGRAM_ID, systemProgram: SystemProgram.programId })
         .signers([owner])
         .rpc(),
-      "UnsupportedToken",
+      /AccountOwnedByWrongProgram|InvalidProgramId/,
     );
     assert.isNull(await conn.getAccountInfo(vault));
   });
@@ -180,7 +180,7 @@ describe("cooldown", () => {
     await expectError(extend(owner, vault, (await chainNow()) - 5), "CanOnlyExtend");
   });
 
-  // Model-based check: random locks, extensions, releases and withdrawals by the owner, the friend and a stranger,
+  // Model-based check: random locks, extensions, releases, withdrawals and waits by the owner, the friend and a stranger,
   // each compared with what the rules allow. Re-run a failure with COOLDOWN_SEED=<seed>.
   it("follows the rules across a random sequence of actions", async () => {
     const seed = Number(process.env.COOLDOWN_SEED ?? Date.now() % 2 ** 31);
@@ -206,9 +206,9 @@ describe("cooldown", () => {
     const strangerStart = await conn.getBalance(mallory.publicKey);
     let nextId = 100;
     const counts: Record<string, number> = {};
-    for (let step = 0; step < 40; step++) {
+    for (let step = 0; step < 50; step++) {
       const live = vaults.filter((v) => v.open);
-      const op = live.length === 0 || rand() < 0.2 ? "lock" : pick(["extend", "release", "withdraw", "withdraw", "wait"]);
+      const op = live.length === 0 || rand() < 0.2 ? "lock" : pick(["extend", "release", "withdraw", "withdraw", "wait", "wait"]);
       const before = await chainNow();
       const where = `seed ${seed} step ${step} ${op}`;
       if (op === "lock") {

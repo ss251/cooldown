@@ -1,8 +1,6 @@
 use anchor_lang::prelude::*;
 use anchor_lang::system_program;
-use anchor_spl::token_interface::{
-    close_account, transfer_checked, CloseAccount, Mint, TokenAccount, TokenInterface, TransferChecked,
-};
+use anchor_spl::token::{close_account, transfer_checked, CloseAccount, Mint, Token, TokenAccount, TransferChecked};
 
 declare_id!("3Rju7ojXMav3KsgR2onpQxwooKBtjJcfh9iEJ938aahL");
 
@@ -170,14 +168,12 @@ pub struct LockToken<'info> {
     pub owner: Signer<'info>,
     #[account(init, payer = owner, space = 8 + Vault::INIT_SPACE, seeds = [b"vault", owner.key().as_ref(), &vault_id.to_le_bytes()], bump)]
     pub vault: Account<'info, Vault>,
-    #[account(mint::token_program = token_program)]
-    pub mint: InterfaceAccount<'info, Mint>,
-    #[account(mut, token::mint = mint, token::authority = owner, token::token_program = token_program)]
-    pub owner_tokens: InterfaceAccount<'info, TokenAccount>,
-    #[account(init, payer = owner, seeds = [b"tokens", vault.key().as_ref()], bump, token::mint = mint, token::authority = vault, token::token_program = token_program)]
-    pub vault_tokens: InterfaceAccount<'info, TokenAccount>,
-    #[account(address = anchor_spl::token::ID @ CooldownError::UnsupportedToken)]
-    pub token_program: Interface<'info, TokenInterface>,
+    pub mint: Account<'info, Mint>,
+    #[account(mut, token::mint = mint, token::authority = owner)]
+    pub owner_tokens: Account<'info, TokenAccount>,
+    #[account(init, payer = owner, seeds = [b"tokens", vault.key().as_ref()], bump, token::mint = mint, token::authority = vault)]
+    pub vault_tokens: Account<'info, TokenAccount>,
+    pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
 }
 
@@ -209,13 +205,12 @@ pub struct WithdrawToken<'info> {
     pub owner: Signer<'info>,
     #[account(mut, has_one = owner, close = owner, seeds = [b"vault", owner.key().as_ref(), &vault.vault_id.to_le_bytes()], bump = vault.bump)]
     pub vault: Account<'info, Vault>,
-    #[account(mint::token_program = token_program)]
-    pub mint: InterfaceAccount<'info, Mint>,
-    #[account(mut, seeds = [b"tokens", vault.key().as_ref()], bump, token::mint = mint, token::authority = vault, token::token_program = token_program)]
-    pub vault_tokens: InterfaceAccount<'info, TokenAccount>,
-    #[account(mut, token::mint = mint, token::authority = owner, token::token_program = token_program)]
-    pub owner_tokens: InterfaceAccount<'info, TokenAccount>,
-    pub token_program: Interface<'info, TokenInterface>,
+    pub mint: Account<'info, Mint>,
+    #[account(mut, seeds = [b"tokens", vault.key().as_ref()], bump, token::mint = mint, token::authority = vault)]
+    pub vault_tokens: Account<'info, TokenAccount>,
+    #[account(mut, token::mint = mint, token::authority = owner)]
+    pub owner_tokens: Account<'info, TokenAccount>,
+    pub token_program: Program<'info, Token>,
 }
 
 #[account]
@@ -280,6 +275,4 @@ pub enum CooldownError {
     NotCosigner,
     #[msg("The friend who can release a lock early must be a different wallet")]
     CosignerIsOwner,
-    #[msg("Only classic SPL tokens can be locked; Token-2022 mints are refused")]
-    UnsupportedToken,
 }
