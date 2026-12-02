@@ -13,7 +13,7 @@ pub mod cooldown {
     use super::*;
 
     pub fn lock_sol(ctx: Context<LockSol>, vault_id: u64, amount: u64, unlock_at: i64, cosigner: Option<Pubkey>) -> Result<()> {
-        let now = check_new_lock(amount, unlock_at)?;
+        let now = check_new_lock(&ctx.accounts.owner.key(), amount, unlock_at, cosigner)?;
         system_program::transfer(
             CpiContext::new(
                 ctx.accounts.system_program.key(),
@@ -41,7 +41,7 @@ pub mod cooldown {
     }
 
     pub fn lock_token(ctx: Context<LockToken>, vault_id: u64, amount: u64, unlock_at: i64, cosigner: Option<Pubkey>) -> Result<()> {
-        let now = check_new_lock(amount, unlock_at)?;
+        let now = check_new_lock(&ctx.accounts.owner.key(), amount, unlock_at, cosigner)?;
         transfer_checked(
             CpiContext::new(
                 ctx.accounts.token_program.key(),
@@ -76,6 +76,7 @@ pub mod cooldown {
         let now = Clock::get()?.unix_timestamp;
         let vault = &mut ctx.accounts.vault;
         require!(unlock_at > vault.unlock_at, CooldownError::CanOnlyExtend);
+        require!(unlock_at > now, CooldownError::UnlockInPast);
         require!(unlock_at <= now + MAX_LOCK_SECS, CooldownError::TooLong);
         vault.unlock_at = unlock_at;
         vault.released_early = false;
@@ -135,9 +136,10 @@ pub mod cooldown {
     }
 }
 
-fn check_new_lock(amount: u64, unlock_at: i64) -> Result<i64> {
+fn check_new_lock(owner: &Pubkey, amount: u64, unlock_at: i64, cosigner: Option<Pubkey>) -> Result<i64> {
     let now = Clock::get()?.unix_timestamp;
     require!(amount > 0, CooldownError::ZeroAmount);
+    require!(cosigner != Some(*owner), CooldownError::CosignerIsOwner);
     require!(unlock_at > now, CooldownError::UnlockInPast);
     require!(unlock_at <= now + MAX_LOCK_SECS, CooldownError::TooLong);
     Ok(now)
@@ -174,6 +176,7 @@ pub struct LockToken<'info> {
     pub owner_tokens: InterfaceAccount<'info, TokenAccount>,
     #[account(init, payer = owner, seeds = [b"tokens", vault.key().as_ref()], bump, token::mint = mint, token::authority = vault, token::token_program = token_program)]
     pub vault_tokens: InterfaceAccount<'info, TokenAccount>,
+    #[account(address = anchor_spl::token::ID @ CooldownError::UnsupportedToken)]
     pub token_program: Interface<'info, TokenInterface>,
     pub system_program: Program<'info, System>,
 }
@@ -181,14 +184,14 @@ pub struct LockToken<'info> {
 #[derive(Accounts)]
 pub struct Extend<'info> {
     pub owner: Signer<'info>,
-    #[account(mut, has_one = owner)]
+    #[account(mut, has_one = owner, seeds = [b"vault", owner.key().as_ref(), &vault.vault_id.to_le_bytes()], bump = vault.bump)]
     pub vault: Account<'info, Vault>,
 }
 
 #[derive(Accounts)]
 pub struct ReleaseEarly<'info> {
     pub cosigner: Signer<'info>,
-    #[account(mut, constraint = vault.cosigner == Some(cosigner.key()) @ CooldownError::NotCosigner)]
+    #[account(mut, constraint = vault.cosigner == Some(cosigner.key()) @ CooldownError::NotCosigner, seeds = [b"vault", vault.owner.as_ref(), &vault.vault_id.to_le_bytes()], bump = vault.bump)]
     pub vault: Account<'info, Vault>,
 }
 
@@ -196,7 +199,7 @@ pub struct ReleaseEarly<'info> {
 pub struct WithdrawSol<'info> {
     #[account(mut)]
     pub owner: Signer<'info>,
-    #[account(mut, has_one = owner, close = owner)]
+    #[account(mut, has_one = owner, close = owner, seeds = [b"vault", owner.key().as_ref(), &vault.vault_id.to_le_bytes()], bump = vault.bump)]
     pub vault: Account<'info, Vault>,
 }
 
@@ -204,7 +207,7 @@ pub struct WithdrawSol<'info> {
 pub struct WithdrawToken<'info> {
     #[account(mut)]
     pub owner: Signer<'info>,
-    #[account(mut, has_one = owner, close = owner)]
+    #[account(mut, has_one = owner, close = owner, seeds = [b"vault", owner.key().as_ref(), &vault.vault_id.to_le_bytes()], bump = vault.bump)]
     pub vault: Account<'info, Vault>,
     #[account(mint::token_program = token_program)]
     pub mint: InterfaceAccount<'info, Mint>,
@@ -275,4 +278,8 @@ pub enum CooldownError {
     WrongAsset,
     #[msg("Only the friend named on this vault can release it early")]
     NotCosigner,
+    #[msg("The friend who can release a lock early must be a different wallet")]
+    CosignerIsOwner,
+    #[msg("Only classic SPL tokens can be locked; Token-2022 mints are refused")]
+    UnsupportedToken,
 }
