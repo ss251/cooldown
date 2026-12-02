@@ -72,9 +72,11 @@ export async function vault(address) {
 
 export const balance = (key) => conn.getBalance(key);
 
-export function programError(logs = []) {
+export function programError(logs = [], err = null) {
   const m = logs.join("\n").match(/Error Code: (\w+)\. Error Number: \d+\. Error Message: ([^\n]*?)\.?$/m);
-  return m ? { code: m[1], message: m[2] } : null;
+  if (m) return { code: m[1], message: m[2] };
+  const known = idl.errors.find((e) => e.code === err?.InstructionError?.[1]?.Custom);
+  return known ? { code: known.name, message: known.msg.replace(/\.$/, "") } : null;
 }
 
 async function build(payer, instructions) {
@@ -96,9 +98,15 @@ export async function submit(wallet, instructions, { skipPreflight = false } = {
   } catch (e) {
     return { signature: null, err: e.message, logs: e.logs ?? [] };
   }
-  const { value } = await conn.confirmTransaction({ signature, blockhash: tx.recentBlockhash, lastValidBlockHeight: tx.lastValidBlockHeight }, "confirmed");
-  const logs = value.err ? ((await conn.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }))?.meta?.logMessages ?? []) : [];
-  return { signature, err: value.err, logs };
+  const { err } = await conn.confirmTransaction({ signature, blockhash: tx.recentBlockhash, lastValidBlockHeight: tx.lastValidBlockHeight }, "confirmed").then(
+    ({ value }) => value,
+    (e) => {
+      if (e instanceof Error) throw e;
+      return { err: e };
+    },
+  );
+  const logs = err ? ((await conn.getTransaction(signature, { commitment: "confirmed", maxSupportedTransactionVersion: 0 }))?.meta?.logMessages ?? []) : [];
+  return { signature, err, logs };
 }
 
 export function demoWallet(slot) {

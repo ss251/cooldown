@@ -6,6 +6,8 @@ const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 const LAMPORTS = 1e9;
 let config;
 let wallet = null;
+let notice = "";
+const withdrawn = new Set();
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 const short = (a) => String(a).slice(0, 4) + "…" + String(a).slice(-4);
@@ -22,6 +24,7 @@ const left = (s) => {
 };
 const nowSec = () => Math.floor(Date.now() / 1000);
 const link = (href, label) => '<a href="' + href + '" target="_blank" rel="noopener">' + label + "</a>";
+const offline = (out, e) => (out.innerHTML = '<p class="error">Solana devnet didn\'t answer: ' + esc(e?.message ?? JSON.stringify(e)) + ". Try again in a moment.</p>");
 const explorer = (kind, id) => "https://explorer.solana.com/" + kind + "/" + id + "?cluster=devnet";
 const tokenLink = (mint, symbols) => link("https://www.geckoterminal.com/solana/tokens/" + mint, esc(symbols[mint] ?? short(mint)));
 
@@ -108,12 +111,14 @@ async function useWallet(w) {
   wallet = w;
   const box = $("#signer");
   box.innerHTML = '<p class="muted">Getting test SOL for the demo wallet…</p>';
+  let problem = null;
   try {
     if (w.kind === "demo") await topUp(w);
   } catch (e) {
-    box.innerHTML = '<p class="error">' + esc(e.message) + "</p>";
+    problem = e.message;
   }
   await renderSigner();
+  if (problem) box.insertAdjacentHTML("beforeend", '<p class="error">' + esc(problem) + "</p>");
   renderLockForm();
   await renderVaults();
 }
@@ -154,7 +159,7 @@ function renderLockForm() {
     '<button class="primary" type="submit">Lock it</button><div class="result" id="lock-result"></div></form>' +
     '<h3 class="vaults-title">Your vaults</h3><div id="vaults"><p class="muted">Loading…</p></div>';
   $("#demo-friend").onclick = () => ($("#lock-form").friend.value = chain.demoWallet("cooldown.friend").publicKey.toBase58());
-  $("#lock-form").onsubmit = lock;
+  $("#lock-form").onsubmit = (e) => lock(e).catch((err) => offline($("#lock-result"), err));
 }
 
 function unlockTime(form) {
@@ -166,6 +171,7 @@ function unlockTime(form) {
 
 async function lock(event) {
   event.preventDefault();
+  notice = "";
   const form = event.target;
   const out = $("#lock-result");
   const lamports = Math.round(Number(form.amount.value) * LAMPORTS);
@@ -179,7 +185,7 @@ async function lock(event) {
   if (!(unlockAt > nowSec())) return void (out.innerHTML = '<p class="error">Pick an unlock time in the future.</p>');
   out.innerHTML = '<p class="muted">Locking…</p>';
   const r = await chain.submit(wallet, [chain.lockSol(wallet.publicKey, Date.now(), lamports, unlockAt, friend)]);
-  const problem = chain.programError(r.logs);
+  const problem = chain.programError(r.logs, r.err);
   out.innerHTML = r.err
     ? '<p class="error">The lock didn\'t go through: ' + esc(problem?.message ?? (typeof r.err === "string" ? r.err : JSON.stringify(r.err))) + "</p>"
     : '<p class="ok">Locked ' + sol(lamports) + " SOL until " + when(unlockAt) + ". " + link(explorer("tx", r.signature), "View the transaction") + "</p>";
@@ -193,11 +199,12 @@ function vaultState(v) {
   return "Locked until <b>" + when(v.unlockAt) + "</b>, " + left(v.unlockAt - nowSec()) + " from now.";
 }
 
-async function renderVaults() {
+async function renderVaults(quiet = false) {
   const box = $("#vaults");
   if (!box) return;
-  const vaults = (await chain.vaultsOf(wallet.publicKey)).filter((v) => !v.mint);
-  box.innerHTML = vaults.length
+  const vaults = (await chain.vaultsOf(wallet.publicKey)).filter((v) => !v.mint && !withdrawn.has(v.address.toBase58()));
+  if (quiet && box.querySelector(".vault .result:not(:empty)")) return;
+  box.innerHTML = notice + (vaults.length
     ? vaults
         .map(
           (v, i) =>
@@ -207,10 +214,10 @@ async function renderVaults() {
             '<div class="result"></div></div>',
         )
         .join("")
-    : '<p class="muted">No vaults yet.</p>';
+    : '<p class="muted">' + (notice ? "No open vaults." : "No vaults yet.") + "</p>");
   box.querySelectorAll(".vault").forEach((el) => {
     const v = vaults[Number(el.dataset.i)];
-    el.querySelectorAll("button").forEach((b) => (b.onclick = () => act(b.dataset.act, v, el.querySelector(".result"))));
+    el.querySelectorAll("button").forEach((b) => (b.onclick = () => act(b.dataset.act, v, el.querySelector(".result")).catch((e) => offline(el.querySelector(".result"), e))));
   });
 }
 
@@ -224,7 +231,7 @@ async function act(what, v, out) {
   if (what === "extend") {
     out.innerHTML = '<p class="muted">Adding an hour…</p>';
     const r = await chain.submit(wallet, [chain.extend(wallet.publicKey, v.address, Math.max(v.unlockAt, nowSec()) + 3600)]);
-    out.innerHTML = r.err ? '<p class="error">' + esc(chain.programError(r.logs)?.message ?? "That didn't work.") + "</p>" : "";
+    out.innerHTML = r.err ? '<p class="error">' + esc(chain.programError(r.logs, r.err)?.message ?? "That didn't work.") + "</p>" : "";
     return renderVaults();
   }
   if (what === "withdraw" || what === "force") {
@@ -232,7 +239,7 @@ async function act(what, v, out) {
     if (what === "withdraw") {
       out.innerHTML = '<p class="muted">Asking Solana…</p>';
       const sim = await chain.simulate(wallet, ix);
-      const problem = chain.programError(sim.logs);
+      const problem = chain.programError(sim.logs, sim.err);
       if (sim.err && problem?.code === "StillLocked") {
         const hour = new Date(v.unlockAt * 1000).getHours();
         const night = new Date().getHours() >= 20 || new Date().getHours() < 5;
@@ -240,18 +247,19 @@ async function act(what, v, out) {
           '<div class="refusal"><p class="big">Locked until ' + clock(v.unlockAt) + ". " + (night && hour >= 5 && hour <= 10 ? "Go to bed." : "Come back then.") + "</p>" +
           "<p>The Cooldown program refused the withdrawal: “" + esc(problem.message) + '.” <span class="mono">' + problem.code + "</span></p>" +
           '<button class="link" data-act="force">Send it anyway and see Solana reject it</button></div>';
-        out.querySelector("button").onclick = () => act("force", v, out);
+        out.querySelector("button").onclick = () => act("force", v, out).catch((e) => offline(out, e));
         return;
       }
     } else out.innerHTML = '<p class="muted">Sending…</p>';
     const r = await chain.submit(wallet, ix, { skipPreflight: what === "force" });
     if (r.err) {
-      const problem = chain.programError(r.logs);
+      const problem = chain.programError(r.logs, r.err);
       out.innerHTML =
         '<div class="refusal"><p>Solana rejected the transaction: “' + esc(problem?.message ?? JSON.stringify(r.err)) + ".” " + (r.signature ? link(explorer("tx", r.signature), "See it on the explorer") : "") + "</p></div>";
       return;
     }
-    out.innerHTML = '<p class="ok">Withdrawn. ' + link(explorer("tx", r.signature), "View the transaction") + "</p>";
+    withdrawn.add(v.address.toBase58());
+    notice = '<p class="ok">Withdrew ' + sol(v.amount) + " SOL back to your wallet. " + link(explorer("tx", r.signature), "View the transaction") + "</p>";
     await renderSigner();
     return renderVaults();
   }
@@ -284,7 +292,7 @@ async function friendPage(address) {
     }
     const r = await chain.submit(w, [chain.releaseEarly(w.publicKey, v.address)]);
     out.innerHTML = r.err
-      ? '<p class="error">' + esc(chain.programError(r.logs)?.message ?? "That didn't work.") + "</p>"
+      ? '<p class="error">' + esc(chain.programError(r.logs, r.err)?.message ?? "That didn't work.") + "</p>"
       : '<p class="ok">Released. Your friend can withdraw now. ' + link(explorer("tx", r.signature), "View the transaction") + "</p>";
   };
   $("#release-demo")?.addEventListener("click", () => release(chain.demoWallet("cooldown.friend")));
@@ -316,7 +324,7 @@ async function main() {
   const hash = new URLSearchParams(location.hash.slice(1));
   if (hash.get("release")) friendPage(hash.get("release"));
   if (hash.get("wallet")) showReport(hash.get("wallet"));
-  setInterval(() => wallet && renderVaults(), 30_000);
+  setInterval(() => wallet && renderVaults(true), 30_000);
 }
 
 main();
