@@ -35,9 +35,9 @@ export class CoinGecko {
 
   async get(path: string, endpoint: string, maxAttempts = 6): Promise<any> {
     for (let attempt = 1; ; attempt++) {
-      const wait = this.lastCallAt + MIN_GAP_MS - Date.now();
-      if (wait > 0) await sleep(wait);
-      this.lastCallAt = Date.now();
+      const slot = Math.max(Date.now(), this.lastCallAt + MIN_GAP_MS);
+      this.lastCallAt = slot;
+      if (slot > Date.now()) await sleep(slot - Date.now());
       const started = Date.now();
       let status = 0;
       let text = "";

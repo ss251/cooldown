@@ -1,0 +1,14 @@
+[Unit]
+Description=Cooldown web app (wallet report and devnet vault), on 127.0.0.1:8788
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/hackathons/longtail/cooldown
+EnvironmentFile=%h/hackathons/longtail/cooldown/.env.local
+ExecStart=%h/.local/share/mise/installs/node/24/bin/node --disable-warning=ExperimentalWarning src/server.ts
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cooldown: see how you trade, then lock it away</title>
+    <meta name="description" content="Cooldown reads a Solana wallet's last 90 days of trades and says plainly what it did after losses, at night and in brand-new pools. Then it can lock SOL in a vault until a time you choose." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237dd3fc'/%3E%3Cstop offset='1' stop-color='%230f766e'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='20' height='20' rx='6' fill='url(%23g)'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="vendor/solana-web3.min.js" defer></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="top">
+      <a href="#" class="brand"><span class="mark" aria-hidden="true"></span>Cooldown</a>
+      <span class="tag">Solana devnet demo</span>
+    </header>
+    <main>
+      <section class="hero">
+        <h1>See what you do after a loss. Then lock it away until morning.</h1>
+        <p class="lede">Cooldown reads a wallet's last 90 days of trades and tells you, in plain numbers, what it did. If you want a pause button, it locks SOL in a vault that Solana itself won't open early.</p>
+      </section>
+
+      <section class="card" id="friend" hidden></section>
+
+      <section class="card" id="look">
+        <h2><span class="step">1</span> Look at your trades</h2>
+        <form id="wallet-form">
+          <label for="wallet">Solana wallet address</label>
+          <div class="row">
+            <input id="wallet" name="wallet" placeholder="Paste a wallet address" autocomplete="off" spellcheck="false" />
+            <button type="submit" class="primary">Show my trades</button>
+          </div>
+          <p class="hint">
+            Read-only. Cooldown reads public trades through the CoinGecko API and never asks you to sign anything here.
+            <button type="button" class="link" id="example">Try an example wallet</button>
+            <button type="button" class="link" id="use-phantom" hidden>Use my Phantom address</button>
+          </p>
+        </form>
+        <div id="report"></div>
+      </section>
+
+      <section class="card" id="lock">
+        <h2><span class="step">2</span> Lock some SOL until a time you choose</h2>
+        <p class="muted">The vault is a Solana program. Until the unlock time it refuses every withdrawal, unless the friend you name releases it early. This demo runs on devnet with test SOL.</p>
+        <div id="signer"></div>
+        <div id="vault-ui"></div>
+        <p class="warning"><b>A second wallet gets around this.</b> Cooldown only holds what you put in the vault. It can't stop you trading from another wallet, an exchange, or money you didn't lock.</p>
+      </section>
+    </main>
+    <footer>
+      <a href="https://www.coingecko.com/en/api/" target="_blank" rel="noopener">Powered by CoinGecko API</a>
+      <span>On-chain data provided by GeckoTerminal</span>
+      <a id="program-link" href="#" target="_blank" rel="noopener">Vault program on devnet</a>
+      <span>Devnet only. Nothing here is financial advice.</span>
+    </footer>
+  </body>
+</html>

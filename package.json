@@ -1,0 +1,15 @@
+{
+  "name": "cooldown",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "site": "node --disable-warning=ExperimentalWarning src/server.ts",
+    "report": "node --disable-warning=ExperimentalWarning src/cli.ts"
+  },
+  "dependencies": {
+    "@solana/web3.js": "^1.99.0"
+  }
+}
