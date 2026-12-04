@@ -66,6 +66,13 @@ describe("server", () => {
     assert.equal(await report(url, { "cf-connecting-ip": "198.51.100.8" }), 503, "a different visitor has its own allowance");
   });
 
+  it("takes the last address in a named header that proxies append to, such as x-forwarded-for (L1)", async () => {
+    const url = await server({ COOLDOWN_CLIENT_IP_HEADER: "x-forwarded-for" });
+    const statuses = [];
+    for (let i = 0; i < 7; i++) statuses.push(await report(url, { "x-forwarded-for": "203.0.113." + i + ", 198.51.100.9" }));
+    assert.deepEqual(statuses, [503, 503, 503, 503, 503, 503, 429], "the addresses a client wrote before the proxy's own are ignored");
+  });
+
   it("answers a malformed path with 400 and keeps serving (L2)", async () => {
     const url = await server();
     for (const path of ["/%", "/%E0%A4%A", "/site/%ZZ.js"]) {

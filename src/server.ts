@@ -36,7 +36,7 @@ const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const ipOf = (req: IncomingMessage) => {
   const peer = req.socket.remoteAddress ?? "unknown";
   if (!CLIENT_IP_HEADER || !LOOPBACK.has(peer)) return peer;
-  return String(req.headers[CLIENT_IP_HEADER] ?? "").split(",")[0].trim() || peer;
+  return String(req.headers[CLIENT_IP_HEADER] ?? "").split(",").at(-1)!.trim() || peer;
 };
 const validZone = (tz: string) => {
   try {
