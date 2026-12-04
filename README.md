@@ -50,7 +50,7 @@ A report costs 8 to 47 calls depending on how much the wallet trades, and is cac
 
 ## The vault program
 
-Program `3Rju7ojXMav3KsgR2onpQxwooKBtjJcfh9iEJ938aahL` on devnet ([explorer](https://explorer.solana.com/address/3Rju7ojXMav3KsgR2onpQxwooKBtjJcfh9iEJ938aahL?cluster=devnet)), written with Anchor 1.2.2.
+Program `3Rju7ojXMav3KsgR2onpQxwooKBtjJcfh9iEJ938aahL` on devnet ([Solscan](https://solscan.io/account/3Rju7ojXMav3KsgR2onpQxwooKBtjJcfh9iEJ938aahL?cluster=devnet)), written with Anchor 1.2.2.
 
 | Instruction | Who signs | What it does |
 | --- | --- | --- |
@@ -58,9 +58,9 @@ Program `3Rju7ojXMav3KsgR2onpQxwooKBtjJcfh9iEJ938aahL` on devnet ([explorer](htt
 | `lock_token(...)` | owner | Same for a classic SPL token, held in `["tokens", vault]` |
 | `extend(unlock_at)` | owner | Moves the unlock time later, never earlier, and locks a released vault again |
 | `release_early()` | the named friend | Lets the owner withdraw before the unlock time |
-| `withdraw_sol()` / `withdraw_token()` | owner | Returns everything once the time has passed or the friend released it, and closes the accounts |
+| `withdraw_sol()` / `withdraw_token()` | owner | Returns everything once the chain's clock reaches the unlock time or the friend released it, and closes the accounts |
 
-Locks last at most 366 days. The owner can't name their own wallet as the friend. Token-2022 mints are refused, because transfer fees, transfer hooks and permanent delegates can strand or move locked tokens.
+The unlock time is checked against the chain's clock (`Clock::get()`), so a vault opens at the first block whose time is at or past it, and the app counts down by that clock rather than the browser's. Locks last at most 366 days. The owner can't name their own wallet as the friend. Token-2022 mints are refused, because transfer fees, transfer hooks and permanent delegates can strand or move locked tokens.
 
 [SECURITY.md](SECURITY.md) is the self-review made with Trail of Bits' Solana skills, including the properties the tests check.
 
@@ -83,7 +83,16 @@ The program and its tests:
 ```sh
 cd program
 anchor build
-bash run-tests.sh      # starts a local validator, runs the suite, stops it
+bash run-tests.sh                 # 16 tests: starts a local validator, runs the suite, stops it
+npm run devnet-withdraw -- 40     # on devnet: lock for 40 s, be refused on chain, withdraw on time
+```
+
+`tests/clock.ts` runs the built program in LiteSVM with the clock set to the second, so it checks that a vault refuses a withdrawal at one second before its unlock time and pays out at the unlock time itself, for SOL, tokens and extended locks, plus a seeded random run of 400 actions. `tests/cooldown.ts` runs the same rules against a local validator.
+
+The app-level check drives the site in headless Chrome the way a judge would: a demo wallet locks 0.01 SOL for two minutes, Withdraw shows the program's refusal, "Send it anyway" is rejected on chain, and Withdraw succeeds once the vault opens. It reads each transaction back from devnet and compares its block time with the unlock time.
+
+```sh
+node scripts/app-withdraw-check.mjs http://127.0.0.1:8788/ app-check   # needs google-chrome; screenshots go to app-check/
 ```
 
 ## Limits

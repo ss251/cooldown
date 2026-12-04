@@ -70,9 +70,15 @@ Clippy is clean. Trail of Bits' Solana lints for dylint were not run, because ca
 ```sh
 cd program
 anchor build
-bash run-tests.sh      # 10 tests, including the property test, which prints its seed
+bash run-tests.sh      # 16 tests, including two property tests, which print their seeds
 cargo clippy
 cargo audit
 ```
 
 Replay a property-test failure with `COOLDOWN_SEED=<seed> bash run-tests.sh`.
+
+## Added on 4 December 2026
+
+- `tests/clock.ts` sets the clock in LiteSVM to the second and checks the unlock boundary exactly: a withdrawal at `unlock_at - 1` fails with `StillLocked` and leaves the balance untouched, one at `unlock_at` pays out and closes the vault, for SOL, tokens and extended locks, plus the 366-day limit to the second and a seeded run of 400 actions. Changing `>=` to `>` in `check_unlocked` makes four of its six tests fail.
+- `npm run devnet-withdraw` repeats the boundary on devnet against the deployed program: an early withdrawal sent without preflight is refused on chain, and the on-time one lands in a block whose time is at or past the unlock time.
+- The program source is unchanged since 06a540a. This section is still a self-review; the independent audit has not happened yet.
