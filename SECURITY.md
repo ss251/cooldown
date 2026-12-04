@@ -77,6 +77,14 @@ cargo audit
 
 Replay a property-test failure with `COOLDOWN_SEED=<seed> bash run-tests.sh`.
 
+## Web server fixes
+
+The web server is not part of the program, but it holds the CoinGecko key and the devnet faucet. `npm test` starts it with a throwaway database, a dummy key and no CoinGecko allowance, and checks each fix below; each test fails on the code before its fix.
+
+| # | Finding | Severity | Fix |
+| --- | --- | --- | --- |
+| L1 | The per-visitor limits on reports and demo wallets took the visitor's address from `cf-connecting-ip` or `x-forwarded-for`, which any client can set. Reached without a proxy that overwrites them, a visitor could claim a new address on every request and draw the faucet dry or spend the CoinGecko allowance. | Medium | The server now uses the connection's own address. It reads a forwarding header only when `COOLDOWN_CLIENT_IP_HEADER` names one and the connection comes from this machine, as it does through a tunnel such as cloudflared; set `COOLDOWN_CLIENT_IP_HEADER=cf-connecting-ip` there, since Cloudflare sets that header itself. |
+
 ## Added on 4 December 2026
 
 - `tests/clock.ts` sets the clock in LiteSVM to the second and checks the unlock boundary exactly: a withdrawal at `unlock_at - 1` fails with `StillLocked` and leaves the balance untouched, one at `unlock_at` pays out and closes the vault, for SOL, tokens and extended locks, plus the 366-day limit to the second and a seeded run of 400 actions. Changing `>=` to `>` in `check_unlocked` makes four of its six tests fail.

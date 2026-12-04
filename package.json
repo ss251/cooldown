@@ -7,7 +7,8 @@
   },
   "scripts": {
     "site": "node --disable-warning=ExperimentalWarning src/server.ts",
-    "report": "node --disable-warning=ExperimentalWarning src/cli.ts"
+    "report": "node --disable-warning=ExperimentalWarning src/cli.ts",
+    "test": "node --disable-warning=ExperimentalWarning --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@solana/web3.js": "^1.99.0"
