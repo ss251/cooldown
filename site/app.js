@@ -91,6 +91,7 @@ function renderReport(r) {
     "<li>A position runs from the first buy of a token until less than 1% of it is left. Gains and losses use the average price you paid. " + c.sells_with_unknown_cost + " sells of tokens bought before " + day(r.window.from) + " are left out, because what they cost isn't in the window.</li>" +
     "<li>Pool ages come from CoinGecko's pool data, and prices a day after a sale from CoinGecko's token price history.</li>" +
     "</ul></details>" +
+    '<p class="small muted attribution">Trades, prices and pools ' + link("https://www.coingecko.com/en/api/?utm_source=cooldown&utm_medium=referral", "powered by CoinGecko API") + ". On-chain data provided by " + link("https://www.geckoterminal.com/?utm_source=cooldown&utm_medium=referral", "GeckoTerminal") + ".</p>" +
     '<p class="small muted">These numbers describe what the wallet did. They don\'t say why, and they aren\'t advice.</p>' +
     '<p class="cta">Want a pause button? <a href="#lock">Lock some SOL below ↓</a></p>'
   );
