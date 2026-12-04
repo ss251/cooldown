@@ -89,6 +89,7 @@ cp node_modules/@solana/web3.js/lib/index.iife.min.js site/vendor/solana-web3.mi
 set -a; . ./.env.local; set +a
 npm run site                                      # http://127.0.0.1:8788
 npm run report -- <wallet> [time zone]            # the report as JSON in the terminal
+npm test                                          # server checks: per-visitor limits and malformed paths
 ```
 
 The program and its tests:

@@ -108,13 +108,18 @@ async function demoWallet(req: IncomingMessage, res: ServerResponse) {
   }
 }
 
-createServer(async (req, res) => {
+async function handle(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url ?? "/", "http://localhost");
   if (url.pathname === "/api/config") return send(res, 200, { cluster: "devnet", rpc: RPC, program: PROGRAM, example: EXAMPLE });
   if (url.pathname === "/api/report" && req.method === "GET") return report(req, res, url);
   if (url.pathname === "/api/demo-wallet" && req.method === "POST") return demoWallet(req, res);
   if (url.pathname.startsWith("/api/")) return send(res, 404, { error: "Not found." });
-  const path = normalize(decodeURIComponent(url.pathname));
+  let path: string;
+  try {
+    path = normalize(decodeURIComponent(url.pathname));
+  } catch {
+    return void res.writeHead(400).end("bad request");
+  }
   const file = join(site, path.endsWith("/") ? path + "index.html" : path);
   if (!file.startsWith(site)) return void res.writeHead(403).end();
   try {
@@ -123,4 +128,12 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end("not found");
   }
-}).listen(port, host, () => console.log("Cooldown on http://" + host + ":" + port));
+}
+
+createServer((req, res) =>
+  handle(req, res).catch((e) => {
+    console.error(JSON.stringify({ t: new Date().toISOString(), msg: "request failed", path: req.url?.slice(0, 200), error: String(e).slice(0, 300) }));
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
+  }),
+).listen(port, host, () => console.log("Cooldown on http://" + host + ":" + port));

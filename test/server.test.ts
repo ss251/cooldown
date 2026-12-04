@@ -30,6 +30,13 @@ async function start(env: Record<string, string> = {}) {
   child.kill();
   throw new Error("server did not start");
 }
+const alive = async (url: string) => {
+  try {
+    return (await fetch(url + "/api/config")).ok;
+  } catch {
+    return false;
+  }
+};
 const report = (url: string, headers: Record<string, string> = {}) => fetch(url + "/api/report?wallet=" + wallet() + "&tz=UTC", { headers }).then((r) => r.status);
 
 describe("server", () => {
@@ -59,4 +66,12 @@ describe("server", () => {
     assert.equal(await report(url, { "cf-connecting-ip": "198.51.100.8" }), 503, "a different visitor has its own allowance");
   });
 
+  it("answers a malformed path with 400 and keeps serving (L2)", async () => {
+    const url = await server();
+    for (const path of ["/%", "/%E0%A4%A", "/site/%ZZ.js"]) {
+      const status = await fetch(url + path).then((r) => r.status, () => 0);
+      assert.equal(status, 400, path);
+    }
+    assert.ok(await alive(url), "the server is still up after malformed paths");
+  });
 });
