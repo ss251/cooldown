@@ -186,7 +186,7 @@ describe("cooldown clock (LiteSVM)", () => {
   });
 
   // Seeded model check across time: random locks, releases, extensions, withdrawal attempts and clock jumps
-  // (some landing exactly on an unlock time). A withdrawal must succeed exactly when the clock has reached the
+  // (a jump lands on a vault's unlock time or the second before it, and its owner tries to withdraw). A withdrawal must succeed exactly when the clock has reached the
   // unlock time or the friend has released the vault, and only for the owner. Replay with COOLDOWN_SEED=<seed>.
   it("opens every vault exactly when the rules say, across a random run of 400 actions", () => {
     const seed = Number(process.env.COOLDOWN_SEED ?? Date.now() % 2 ** 31);
@@ -218,13 +218,12 @@ describe("cooldown clock (LiteSVM)", () => {
         vaults.push(v);
       } else if (op === "tick") {
         c.at(now + BigInt(1 + Math.floor(rand() * 30)));
-      } else if (op === "jump") {
-        const v = pick(live);
-        c.at(v.unlockAt > now ? v.unlockAt - BigInt(Math.floor(rand() * 2)) : now + 1n);
       } else {
         const v = pick(live);
-        const who = pick(people);
-        if (op === "withdraw") {
+        if (op === "jump" && v.unlockAt > now) c.at(v.unlockAt - BigInt(Math.floor(rand() * 2)));
+        const who = op === "jump" ? v.owner : pick(people);
+        if (op === "withdraw" || op === "jump") {
+          const now = c.now();
           const before = c.balance(v.owner.publicKey);
           const err = c.withdrawSol(who, v.key);
           const opens = who === v.owner && (now >= v.unlockAt || v.released);
