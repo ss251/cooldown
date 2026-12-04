@@ -7,6 +7,8 @@ const LAMPORTS = 1e9;
 let config;
 let wallet = null;
 let notice = "";
+let skew = 0;
+let refreshing = false;
 const withdrawn = new Set();
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -18,14 +20,16 @@ const day = (t) => new Date(t * 1000).toLocaleDateString(undefined, { day: "nume
 const when = (t) => new Date(t * 1000).toLocaleString(undefined, { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const clock = (t) => new Date(t * 1000).toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
 const left = (s) => {
+  if (s < 120) return Math.max(1, s) + " s";
   const h = Math.floor(s / 3600);
   const m = Math.max(1, Math.ceil((s % 3600) / 60));
   return h ? h + " h " + m + " min" : m + " min";
 };
-const nowSec = () => Math.floor(Date.now() / 1000);
+const nowSec = () => Math.floor(Date.now() / 1000) + skew;
+const syncClock = async () => (skew = (await chain.chainTime()) - Math.floor(Date.now() / 1000));
 const link = (href, label) => '<a href="' + href + '" target="_blank" rel="noopener">' + label + "</a>";
 const offline = (out, e) => (out.innerHTML = '<p class="error">Solana devnet didn\'t answer: ' + esc(e?.message ?? JSON.stringify(e)) + ". Try again in a moment.</p>");
-const explorer = (kind, id) => "https://explorer.solana.com/" + kind + "/" + id + "?cluster=devnet";
+const explorer = (kind, id) => "https://solscan.io/" + (kind === "tx" ? "tx" : "account") + "/" + id + "?cluster=devnet";
 const slur = /n[i1]gg|f[a@]gg|k[i1]ke\b|ch[i1]nk|\bsp[i1]c\b|retard|tr[a@]nn(y|ie)|\bcoons?\b|wetback|\bg[o0]{2}k/i;
 const tokenLink = (mint, symbols) => link("https://www.geckoterminal.com/solana/tokens/" + mint, esc(symbols[mint] && !slur.test(symbols[mint]) ? symbols[mint] : short(mint)));
 
@@ -197,13 +201,13 @@ async function lock(event) {
 function vaultState(v) {
   if (v.releasedEarly) return "Your friend released it early. You can withdraw now.";
   if (v.unlockAt <= nowSec()) return "Unlocked since " + when(v.unlockAt) + ".";
-  return "Locked until <b>" + when(v.unlockAt) + "</b>, " + left(v.unlockAt - nowSec()) + " from now.";
+  return "Locked until <b>" + when(v.unlockAt) + '</b>, <span class="left" data-t="' + v.unlockAt + '">' + left(v.unlockAt - nowSec()) + "</span> from now.";
 }
 
 async function renderVaults(quiet = false) {
   const box = $("#vaults");
   if (!box) return;
-  const vaults = (await chain.vaultsOf(wallet.publicKey)).filter((v) => !v.mint && !withdrawn.has(v.address.toBase58()));
+  const [vaults] = await Promise.all([chain.vaultsOf(wallet.publicKey).then((all) => all.filter((v) => !v.mint && !withdrawn.has(v.address.toBase58()))), syncClock()]);
   if (quiet && box.querySelector(".vault .result:not(:empty)")) return;
   box.innerHTML = notice + (vaults.length
     ? vaults
@@ -256,7 +260,7 @@ async function act(what, v, out) {
     if (r.err) {
       const problem = chain.programError(r.logs, r.err);
       out.innerHTML =
-        '<div class="refusal"><p>Solana rejected the transaction: “' + esc(problem?.message ?? JSON.stringify(r.err)) + ".” " + (r.signature ? link(explorer("tx", r.signature), "See it on the explorer") : "") + "</p></div>";
+        '<div class="refusal"><p>Solana rejected the transaction: “' + esc(problem?.message ?? JSON.stringify(r.err)) + ".” " + (r.signature ? link(explorer("tx", r.signature), "See it on Solscan") : "") + "</p></div>";
       return;
     }
     withdrawn.add(v.address.toBase58());
@@ -307,6 +311,7 @@ async function friendPage(address) {
 async function main() {
   config = await (await fetch("/api/config")).json();
   await chain.init(config);
+  await syncClock().catch(() => {});
   $("#program-link").href = explorer("address", config.program);
   $("#wallet-form").onsubmit = (e) => {
     e.preventDefault();
@@ -326,6 +331,15 @@ async function main() {
   if (hash.get("release")) friendPage(hash.get("release"));
   if (hash.get("wallet")) showReport(hash.get("wallet"));
   setInterval(() => wallet && renderVaults(true), 30_000);
+  setInterval(() => {
+    const counters = [...document.querySelectorAll(".left")];
+    counters.forEach((el) => (el.textContent = left(Number(el.dataset.t) - nowSec())));
+    if (refreshing || !wallet || !counters.some((el) => Number(el.dataset.t) <= nowSec())) return;
+    refreshing = true;
+    renderVaults()
+      .catch((e) => (console.error("refresh at unlock time failed", e), new Promise((r) => setTimeout(r, 5000))))
+      .finally(() => (refreshing = false));
+  }, 1000);
 }
 
 main();

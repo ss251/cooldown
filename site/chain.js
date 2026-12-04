@@ -72,6 +72,11 @@ export async function vault(address) {
 
 export const balance = (key) => conn.getBalance(key);
 
+export async function chainTime() {
+  const { data } = await conn.getAccountInfo(W.SYSVAR_CLOCK_PUBKEY);
+  return Number(new DataView(data.buffer, data.byteOffset, data.byteLength).getBigInt64(32, true));
+}
+
 export function programError(logs = [], err = null) {
   const m = logs.join("\n").match(/Error Code: (\w+)\. Error Number: \d+\. Error Message: ([^\n]*?)\.?$/m);
   if (m) return { code: m[1], message: m[2] };
