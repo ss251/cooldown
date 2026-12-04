@@ -1,6 +1,8 @@
 {
   "license": "MIT",
-  "scripts": {},
+  "scripts": {
+    "devnet-withdraw": "node --disable-warning=ExperimentalWarning scripts/devnet-withdraw.ts"
+  },
   "dependencies": {
     "@anchor-lang/core": "^1.2.2",
     "@solana/spl-token": "^0.4.13"
