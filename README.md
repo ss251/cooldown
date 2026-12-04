@@ -27,7 +27,10 @@ A second wallet gets around this. Cooldown only holds what you put in the vault;
 
 Judges don't need a wallet: "Use a demo wallet" makes a devnet key in the browser and tops it up with 0.05 test SOL from the app's faucet. Phantom works too, switched to devnet.
 
-## CoinGecko API usage
+## How CoinGecko API is used
+
+Every number in the report comes from CoinGecko's API, read on the server with the key in `.env.local`. The page credits CoinGecko and GeckoTerminal next to the report.
+
 
 | Endpoint | Used for |
 | --- | --- |
@@ -48,7 +51,11 @@ A report costs 8 to 47 calls depending on how much the wallet trades, and is cac
 - A position runs from the first buy of a token until less than 1% of it is left. Gains and losses use the average price paid. Sells of tokens bought before the window are left out, because their cost isn't in the window.
 - Wallets that trade more than 3,600 times in 30 days are only partly read, and the report says so.
 
-## The vault program
+## How Solana is used
+
+The report reads Solana mainnet trades through CoinGecko, and its examples link to each transaction on Solscan and each token on GeckoTerminal. The lock is a Solana program on devnet: the browser builds and signs `lock_sol`, `extend`, `release_early` and `withdraw_sol` transactions with a demo key or Phantom, and the program, not the app, decides whether a withdrawal may happen.
+
+### The vault program
 
 Program `3Rju7ojXMav3KsgR2onpQxwooKBtjJcfh9iEJ938aahL` on devnet ([Solscan](https://solscan.io/account/3Rju7ojXMav3KsgR2onpQxwooKBtjJcfh9iEJ938aahL?cluster=devnet)), written with Anchor 1.2.2.
 
@@ -70,7 +77,7 @@ Requirements: Node 24, a CoinGecko API key on a plan that includes the wallet en
 
 ```sh
 npm install
-echo "COINGECKO_API_KEY=..." > .env.local        # never committed
+cp .env.example .env.local                        # add your COINGECKO_API_KEY; never committed
 solana-keygen new -o keys/faucet.json             # devnet faucet for demo wallets; fund it with devnet SOL
 cp node_modules/@solana/web3.js/lib/index.iife.min.js site/vendor/solana-web3.min.js
 set -a; . ./.env.local; set +a
