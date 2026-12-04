@@ -27,6 +27,12 @@ A second wallet gets around this. Cooldown only holds what you put in the vault;
 
 Judges don't need a wallet: "Use a demo wallet" makes a devnet key in the browser and tops it up with 0.05 test SOL from the app's faucet. Phantom works too, switched to devnet.
 
+## Screenshots
+
+| The report | A withdrawal refused before the unlock time | The withdrawal at the unlock time |
+| --- | --- | --- |
+| ![The report for the example wallet](docs/report.jpg) | ![The program refuses an early withdrawal](docs/refused.jpg) | ![The vault pays out once it opens](docs/withdrawn.jpg) |
+
 ## How CoinGecko API is used
 
 Every number in the report comes from CoinGecko's API, read on the server with the key in `.env.local`. The page credits CoinGecko and GeckoTerminal next to the report.
