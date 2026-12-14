@@ -142,9 +142,9 @@ async function demoWallet(req: IncomingMessage, res: ServerResponse) {
   try {
     const result = await fundDemoWallet(db, address, ipOf(req));
     const messages: Record<string, string> = {
-      limit: "This browser has made several demo wallets today. Use one of them, or connect Phantom on devnet.",
-      empty: "The demo faucet is empty right now. Connect Phantom on devnet with your own test SOL instead.",
-      busy: "Many demo wallets were made this hour. Try again in a little while, or connect Phantom on devnet.",
+      limit: "Too many demo wallets have been made from your network today.",
+      empty: "The demo faucet is empty right now.",
+      busy: "Many demo wallets were made this hour.",
       pending: "This demo wallet is being funded. Give it a few seconds.",
     };
     if (result.status in messages) return send(res, 429, { error: messages[result.status] });

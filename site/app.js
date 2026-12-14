@@ -1,4 +1,5 @@
 import * as chain from "./chain.js";
+import { FEE_RESERVE, fundsMessage } from "./funds.js";
 
 const W = window.solanaWeb3;
 const $ = (selector) => document.querySelector(selector);
@@ -8,6 +9,7 @@ let config;
 let wallet = null;
 let notice = "";
 let skew = 0;
+let faucetProblem = "";
 let refreshing = false;
 const withdrawn = new Set();
 
@@ -113,19 +115,27 @@ async function topUp(w) {
   if (!res.ok) throw new Error(body.error ?? "The demo faucet didn't answer.");
 }
 
+async function shortfall(out, need) {
+  const m = fundsMessage({ lamports: await chain.balance(wallet.publicKey), need, kind: wallet.kind, faucet: faucetProblem });
+  if (!m) return false;
+  out.innerHTML = '<div class="error"><p>' + esc(m.text) + "</p><ul>" + m.steps.map((x) => "<li>" + esc(x) + "</li>").join("") + '</ul><p><button type="button" class="retry">Try again</button></p></div>';
+  out.querySelector(".retry").onclick = () => useWallet(wallet).catch((e) => offline(out, e));
+  return true;
+}
+
 async function useWallet(w) {
   wallet = w;
   const box = $("#signer");
   box.innerHTML = '<p class="muted">Getting test SOL for the demo wallet…</p>';
-  let problem = null;
+  faucetProblem = "";
   try {
     if (w.kind === "demo") await topUp(w);
   } catch (e) {
-    problem = e.message;
+    faucetProblem = e.message;
   }
   await renderSigner();
-  if (problem) box.insertAdjacentHTML("beforeend", '<p class="error">' + esc(problem) + "</p>");
   renderLockForm();
+  if (faucetProblem) await shortfall($("#lock-result"), 0.01 * LAMPORTS);
   await renderVaults();
 }
 
@@ -189,6 +199,7 @@ async function lock(event) {
     return void (out.innerHTML = '<p class="error">That friend address isn\'t a Solana address.</p>');
   }
   if (!(unlockAt > nowSec())) return void (out.innerHTML = '<p class="error">Pick an unlock time in the future.</p>');
+  if (await shortfall(out, lamports + FEE_RESERVE)) return;
   out.innerHTML = '<p class="muted">Locking…</p>';
   const r = await chain.submit(wallet, [chain.lockSol(wallet.publicKey, Date.now(), lamports, unlockAt, friend)]);
   const problem = chain.programError(r.logs, r.err);
@@ -234,6 +245,7 @@ async function act(what, v, out) {
     out.innerHTML = '<p class="small">Send this to your friend: <a href="' + esc(url) + '">' + esc(url) + "</a></p>";
     return;
   }
+  if (what !== "share" && (await shortfall(out, FEE_RESERVE))) return;
   if (what === "extend") {
     out.innerHTML = '<p class="muted">Adding an hour…</p>';
     const r = await chain.submit(wallet, [chain.extend(wallet.publicKey, v.address, Math.max(v.unlockAt, nowSec()) + 3600)]);
