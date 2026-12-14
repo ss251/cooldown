@@ -4,6 +4,9 @@ Cooldown reads a Solana wallet's last 90 days of trades from the CoinGecko API a
 
 Built for the CoinGecko "Long Tail" Solana hackathon, consumer track.
 
+- **Live app:** <https://cooldown-production-6ed09bb2.up.railway.app/> (Railway, Solana devnet)
+- **Source:** <https://github.com/ss251/cooldown>
+
 ## What it does
 
 **1. The report (read-only, mainnet data).** Paste any Solana wallet address, or use your Phantom address. Cooldown reads the wallet's trades through CoinGecko, turns routed swaps into single buys and sells, follows each token from first buy to last sell, and writes a few statements such as:
@@ -108,6 +111,10 @@ The app-level check drives the site in headless Chrome the way a judge would: a 
 ```sh
 node scripts/app-withdraw-check.mjs http://127.0.0.1:8788/ app-check   # needs google-chrome; screenshots go to app-check/
 ```
+
+## Hosting
+
+The live app runs from `Dockerfile` and `railway.json` on Railway, with a volume at `/data` for the SQLite cache and per-visitor limits. Its settings are the variables in `.env.example`: `COINGECKO_API_KEY`, `COOLDOWN_FAUCET_KEY` (the devnet faucet key as JSON text), `COOLDOWN_CLIENT_IP_HEADER=x-real-ip` and `COOLDOWN_TRUST_PROXY=1`. The last two make the per-visitor limits use the address Railway's proxy reports; leave them unset anywhere a client can reach the server directly.
 
 ## Limits
 
