@@ -66,6 +66,28 @@ describe("what a visitor can make the server spend", () => {
     assert.ok(answers.some((a) => a.body.tz === "UTC"), "when the allowance for other zones is used up, the example is shown in UTC");
   });
 
+  it("answers in UTC, on the one UTC cache key, for the fixed-offset and legacy zones the zone list lacks (N1)", async () => {
+    const { url, builds } = await rig();
+    const unlisted = ["Etc/GMT-3", "Etc/GMT+5", "Etc/GMT-14", "Etc/GMT+12", "CST6CDT", "EST5EDT", "MST7MDT", "PST8PDT"];
+    const answers = [];
+    for (const z of unlisted) answers.push({ z, ...(await get(url, EXAMPLE, z)) });
+    for (const a of answers) {
+      assert.equal(a.status, 200, a.z);
+      assert.equal(a.body.tz, "UTC", a.z);
+    }
+    assert.equal(builds.length, 1, `${builds.length} report builds for ${unlisted.length} unlisted zones`);
+  });
+
+  it("builds the example wallet for a zone other than UTC only while the day's CoinGecko allowance lasts (W-1b)", async () => {
+    const { url, builds } = await rig({ COOLDOWN_DAILY_CALLS: "1" });
+    assert.equal((await get(url, EXAMPLE, "UTC")).status, 200);
+    const before = builds.length;
+    const answers = [];
+    for (const z of ["Europe/London", "Asia/Tokyo", "America/New_York"]) answers.push(await get(url, EXAMPLE, z));
+    assert.ok(answers.every((a) => a.status === 200 && a.body.tz === "UTC"), JSON.stringify(answers.map((a) => [a.status, a.body.tz])));
+    assert.equal(builds.length, before, "no extra CoinGecko builds once the allowance is used");
+  });
+
   it("treats 'utc', 'UTC' and 'Utc' as one report", async () => {
     const { url, builds } = await rig();
     for (const z of ["UTC", "utc", "Utc"]) assert.equal((await get(url, EXAMPLE, z)).status, 200);

@@ -52,7 +52,8 @@ const ZONES = new Set([...Intl.supportedValuesOf("timeZone"), "UTC"]);
 const canonicalZone = (tz: string) => {
   try {
     const zone = new Intl.DateTimeFormat("en-GB", { timeZone: tz }).resolvedOptions().timeZone;
-    return ZONES.has(zone) ? zone : null;
+    if (ZONES.has(zone)) return zone;
+    return /^[+-]/.test(zone) ? null : "UTC";
   } catch {
     return null;
   }
@@ -91,7 +92,7 @@ async function report(req: IncomingMessage, res: ServerResponse, url: URL) {
   look();
   if (!fresh && !running.has(key)) {
     if (wallet === EXAMPLE) {
-      if (tz !== "UTC" && !(allowed(ip) && exampleBuildAllowed())) {
+      if (tz !== "UTC" && !(cg.callsToday() < DAILY_CALLS && allowed(ip) && exampleBuildAllowed())) {
         tz = "UTC";
         look();
       }
