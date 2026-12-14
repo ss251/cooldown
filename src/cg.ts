@@ -1,6 +1,6 @@
 import type { DatabaseSync, StatementSync } from "node:sqlite";
 
-const BASE = "https://pro-api.coingecko.com/api/v3";
+const BASE = process.env.COOLDOWN_CG_BASE ?? "https://pro-api.coingecko.com/api/v3";
 const MIN_GAP_MS = 150;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
