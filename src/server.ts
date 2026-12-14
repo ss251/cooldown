@@ -32,10 +32,11 @@ const asked = new Map<string, number[]>();
 const send = (res: ServerResponse, status: number, body: unknown) =>
   void res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }).end(JSON.stringify(body));
 const CLIENT_IP_HEADER = process.env.COOLDOWN_CLIENT_IP_HEADER?.toLowerCase();
+const TRUST_PROXY = process.env.COOLDOWN_TRUST_PROXY === "1";
 const LOOPBACK = new Set(["127.0.0.1", "::1", "::ffff:127.0.0.1"]);
 const ipOf = (req: IncomingMessage) => {
   const peer = req.socket.remoteAddress ?? "unknown";
-  if (!CLIENT_IP_HEADER || !LOOPBACK.has(peer)) return peer;
+  if (!CLIENT_IP_HEADER || !(TRUST_PROXY || LOOPBACK.has(peer))) return peer;
   return String(req.headers[CLIENT_IP_HEADER] ?? "").split(",").at(-1)!.trim() || peer;
 };
 const validZone = (tz: string) => {

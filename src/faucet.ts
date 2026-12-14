@@ -9,7 +9,8 @@ export const RPC = process.env.COOLDOWN_RPC ?? "https://api.devnet.solana.com";
 const GRANT = Math.round(Number(process.env.COOLDOWN_DEMO_SOL ?? 0.05) * LAMPORTS_PER_SOL);
 const PER_IP_PER_DAY = Number(process.env.COOLDOWN_DEMO_PER_IP ?? 3);
 const conn = new Connection(RPC, "confirmed");
-const faucet = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(process.env.COOLDOWN_FAUCET ?? root + "keys/faucet.json", "utf8"))));
+const faucetKey = process.env.COOLDOWN_FAUCET_KEY ?? readFileSync(process.env.COOLDOWN_FAUCET ?? root + "keys/faucet.json", "utf8");
+const faucet = Keypair.fromSecretKey(Uint8Array.from(JSON.parse(faucetKey)));
 
 export async function fundDemoWallet(db: DatabaseSync, address: string, ip: string) {
   const to = new PublicKey(address);

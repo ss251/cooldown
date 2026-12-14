@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
 import assert from "node:assert/strict";
@@ -71,6 +71,22 @@ describe("server", () => {
     const statuses = [];
     for (let i = 0; i < 7; i++) statuses.push(await report(url, { "x-forwarded-for": "203.0.113." + i + ", 198.51.100.9" }));
     assert.deepEqual(statuses, [503, 503, 503, 503, 503, 503, 429], "the addresses a client wrote before the proxy's own are ignored");
+  });
+
+  it("trusts the named header from any peer only with COOLDOWN_TRUST_PROXY=1, for a host's proxy (Railway)", async () => {
+    const lan = Object.values(networkInterfaces()).flat().find((i) => i && !i.internal && i.family === "IPv4")?.address;
+    if (!lan) return;
+    const reach = (url: string) => url.replace("127.0.0.1", lan);
+    const by = (env: Record<string, string>) => server({ ...env, HOST: "0.0.0.0", COOLDOWN_CLIENT_IP_HEADER: "x-real-ip" }).then(reach);
+    const trusted = await by({ COOLDOWN_TRUST_PROXY: "1" });
+    const a = [];
+    for (let i = 0; i < 7; i++) a.push(await report(trusted, { "x-real-ip": "198.51.100.20" }));
+    assert.deepEqual(a, [503, 503, 503, 503, 503, 503, 429]);
+    assert.equal(await report(trusted, { "x-real-ip": "198.51.100.21" }), 503, "another address has its own allowance");
+    const untrusted = await by({});
+    const b = [];
+    for (let i = 0; i < 7; i++) b.push(await report(untrusted, { "x-real-ip": "198.51.100." + (30 + i) }));
+    assert.deepEqual(b, [503, 503, 503, 503, 503, 503, 429], "a non-loopback peer's header is ignored without the flag");
   });
 
   it("answers a malformed path with 400 and keeps serving (L2)", async () => {
